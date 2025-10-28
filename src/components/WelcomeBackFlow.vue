@@ -6,11 +6,19 @@ import {
   type QuizAnswers,
   type UserProfileLog,
 } from '@/data/profile'
-import { steps, StepType, type QuizDef, type StepDef } from '@/data/steps'
+import {
+  quizSteps,
+  stepDefs,
+  StepType,
+  type QuizDef,
+  type QuizName,
+  type StepDef,
+} from '@/data/steps'
 import { EventName, logger } from '@/utils/logger'
 import { fetchVariant } from '@/utils/variant'
 import { computed, ref, type ComputedRef } from 'vue'
-import StepComponent from './StepComponent.vue'
+import SingleSelectQuizComponent from './SingleSelectQuizComponent.vue'
+import TitleStepComponent from './TitleStepComponent.vue'
 
 const step = ref(0)
 const profile = ref({ ...sampleProfile })
@@ -96,10 +104,22 @@ const personalizedSubText: ComputedRef<Array<string>> = computed(() => {
   return result
 })
 
-// TODO: handle case where step index is out of bounds
+// compute currentStep by checking stepDefs first (index 0) then quizSteps
 const currentStep = computed<StepDef | QuizDef | undefined>(() => {
-  const found = steps[step.value]
-  return found ?? steps[0]
+  if (Object.prototype.hasOwnProperty.call(stepDefs, step.value)) {
+    return stepDefs[step.value as number]
+  }
+  if (Object.prototype.hasOwnProperty.call(quizSteps, step.value)) {
+    return quizSteps[step.value as number]
+  }
+  return undefined
+})
+
+const maxStepIndex = computed(() => {
+  // max index is number of quizSteps + stepDefs entries
+  const quizMax = Math.max(...Object.keys(quizSteps).map((k) => Number(k)))
+  const defsMax = Math.max(...Object.keys(stepDefs).map((k) => Number(k)))
+  return Math.max(quizMax, defsMax)
 })
 
 function isQuizStepDef(s: StepDef | QuizDef | undefined): s is QuizDef {
@@ -108,21 +128,44 @@ function isQuizStepDef(s: StepDef | QuizDef | undefined): s is QuizDef {
 
 const isQuizStep = computed(() => isQuizStepDef(currentStep.value))
 
+const stepTitle = computed<string | undefined>(() => {
+  const s = currentStep.value
+  if (!s) return undefined
+  return s.type === StepType.Step ? s.title : s.title
+})
+
+const modelRefs: Record<QuizName, { value: string | undefined }> = {
+  goal: computed({
+    get: () => profile.value.goal,
+    set: (v: string) => {
+      profile.value.goal = v
+    },
+  }),
+  activity: computed({
+    get: () => answers.value.activity,
+    set: (v: string) => {
+      answers.value.activity = v
+    },
+  }),
+  preference: computed({
+    get: () => answers.value.preference,
+    set: (v: string) => {
+      answers.value.preference = v
+    },
+  }),
+}
+
 function getModelValueForCurrent(): string | undefined {
   const s = currentStep.value
   if (!isQuizStepDef(s)) return undefined
-  if (s.name === 'goal') return profile.value.goal
-  if (s.name === 'activity') return answers.value.activity
-  if (s.name === 'preference') return answers.value.preference
-  return undefined
+  return modelRefs[s.name as QuizName]?.value
 }
 
 function setModelValueForCurrent(v: string) {
   const s = currentStep.value
   if (!isQuizStepDef(s)) return
-  if (s.name === 'goal') profile.value.goal = v
-  if (s.name === 'activity') answers.value.activity = v
-  if (s.name === 'preference') answers.value.preference = v
+  const ref = modelRefs[s.name as QuizName]
+  if (ref) ref.value = v
 }
 
 // initial screen view
@@ -138,13 +181,13 @@ logger(EventName.SCREEN_VIEW, step.value, {
     <h1>Welcome back, {{ profile.name }} 👋</h1>
 
     <div class="step">
-      <template v-if="currentStep && step < 4">
+      <template v-if="currentStep && step <= maxStepIndex">
         <div v-if="!isQuizStep">
-          <h3>{{ (currentStep as StepDef).title }}</h3>
+          <TitleStepComponent :title="stepTitle" />
         </div>
-        <StepComponent
+        <SingleSelectQuizComponent
           v-else
-          :title="(currentStep as any).title"
+          :title="(currentStep as QuizDef).title"
           :question="(currentStep as QuizDef).question"
           :options="(currentStep as QuizDef).options"
           :name="(currentStep as QuizDef).name"
@@ -153,7 +196,7 @@ logger(EventName.SCREEN_VIEW, step.value, {
         />
       </template>
 
-      <div v-if="step >= 4">
+      <div v-if="step > maxStepIndex">
         <h3 v-if="variant === 'A'">Unlock benefits with Yazio</h3>
         <div v-else>
           <h3>{{ personalized.headline }}</h3>

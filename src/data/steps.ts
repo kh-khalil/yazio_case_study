@@ -16,8 +16,13 @@ export type QuizDef = Omit<StepDef, 'type'> & {
   options: Array<{ label: string; value: string }>
 }
 
-export const steps: Record<number, StepDef | QuizDef> = {
+export type QuizName = 'goal' | 'activity' | 'preference'
+
+export const stepDefs: Record<number, StepDef> = {
   0: { type: StepType.Step, id: 0, title: 'Continue where you left off?' },
+}
+
+export const quizSteps: Record<number, QuizDef> = {
   1: {
     type: StepType.Quiz,
     id: 1,

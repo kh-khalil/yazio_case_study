@@ -14,11 +14,14 @@ npm run test:e2e
 Quick file map
 
 - `src/components/WelcomeBackFlow.vue` — flow UI and local state.
+- `src/components/TitleStepComponent.vue` — small presentational component for title-only steps.
+- `src/components/SingleSelectQuizComponent.vue` — dumb quiz step component (radio options + v-model style API).
 - `src/data/profile.ts` — profile types, sample profile & personalization map.
+- `src/data/steps.ts` — step configuration split into `stepDefs` (simple/title steps) and `quizSteps` (quiz/option steps).
 - `src/config/variants.json` — canonical variant list (single source of truth).
-- `src/utils/variant.ts` — deterministic A/B assignment (hash mod N) and local dev override.
+- `src/utils/variant.ts` — deterministic A/B assignment (hash mod N) and local dev override (`forced_variant`).
 - `src/utils/logger.ts` — console events + funnel persistence + session TTL dedupe.
-- `e2e/welcome_back.variants.spec.ts` — variant-driven E2E tests.
+- `e2e/welcome_back.variants.spec.ts` — variant-driven E2E tests (per-variant runs; tests force `forced_variant` and assert final copy).
 
 ## 5–10 minute walkthrough
 
@@ -45,9 +48,12 @@ Variant behavior & what to track
 - Events tracked (now):
   - `screen_view` — emitted on showing each step.
   - `cta_click` — when CTA is clicked.
-  - `action` — generic UI actions (e.g., Next, Back). Back clicks are logged as `action` with `action: "back"`.
+  - `action` — generic UI actions (e.g., Next, Back). Back clicks are logged as `action` with `action: "back"` and Next clicks log `action: "next"`.
   - `starting_welcome_back_flow` — when the user starts the flow (includes start location & variant).
   - `completed_welcome_back_flow` — when the user finishes the flow (includes variant & user_id).
+
+Note: the test-suite captures console events emitted by `logger` (the logger prints JSON to console) to assert instrumentation in E2E where useful.
+
 - Persistent funnel: `localStorage.Funnel` stores aggregate counts in the form `{ funnel: { step_0_count: X, step_1_count: Y, ... } }`.
   - Session dedupe: `sessionStorage.Funnel_Visited` stores timestamps for visited steps; a 30 minute TTL prevents double counting within that window. After TTL expires revisits count again.
 
@@ -62,6 +68,7 @@ Developer UX / debugging
 - Dev header:
   - Variant selector (uses `forced_variant` in localStorage) — choose a variant in the header and the app reloads to apply it.
   - Dev funnel display (banner) shows the parsed `localStorage.Funnel` as a short line (e.g. `Funnel: step_0: 8, step_1: 6, step_2: 4`) and updates on storage events / short polling so you can inspect counts live.
+  - The header also helps validate that instrumentation increments the funnel counter; E2E tests may assert this value after completing the flow.
 - Force a variant from console:
 
 ```js
@@ -101,8 +108,11 @@ Evaluation checklist (how this repo satisfies the points)
 Variant-driven E2E
 
 - The test suite includes `e2e/welcome_back.variants.spec.ts` which runs the welcome flow once per variant discovered in `src/config/variants.json`.
-- Tests force variants by writing `forced_variant` into localStorage (the header selector uses the same key).
-- Run E2E (example)
+  - Tests force variants by writing `forced_variant` into localStorage (the header selector uses the same key) before navigation so variant assignment is deterministic.
+  - Tests also capture `console` messages emitted by `logger` to assert that instrumentation events (for example `starting_welcome_back_flow`, `action`, `completed_welcome_back_flow`, `cta_click`) were emitted. This makes the E2E suite both a functional and instrumentation check.
+  - Tests validate both the final CTA copy per variant and that funnel counts / console events are recorded as expected.
+
+Run E2E (example)
 
 ```bash
 npx playwright install
