@@ -11,6 +11,7 @@ export const sampleProfile: UserProfile = {
   goal: 'Lose weight',
 }
 
+export type UserProfileLog = Omit<UserProfile, 'name'>
 export type Goal = string
 export type GoalDetails = { headline: string; bullets: string[] }
 export type QuizAnswers = { activity?: string; preference?: string }

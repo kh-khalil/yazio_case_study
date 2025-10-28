@@ -32,18 +32,18 @@ enum Analytics_Keys {
  * - This is intentionally simple and local-only (no network). Use server-side dedupe for production.
  */
 export function logger(
-  name: EventName,
+  event: EventName,
   step: number | 'FinalStep',
   payload: Record<string, unknown> = {},
 ) {
-  const event = { name, payload, ts: new Date().toISOString() }
+  const e = { event, step, payload, ts: new Date().toISOString() }
   // Keep it simple: console.log. Tests can intercept console output if needed.
   // In a production app we'd forward to analytics.
-  console.log('[event]', JSON.stringify(event))
+  console.log('[event]', JSON.stringify(e))
   saveFunnelProgress(step)
 }
 
-export function saveFunnelProgress(step: number | 'FinalStep') {
+function saveFunnelProgress(step: number | 'FinalStep') {
   // Persist a single global funnel object under the `Funnel` key.
   // Use sessionStorage to avoid double-counting within a short period.
   if (typeof window === 'undefined') return

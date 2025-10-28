@@ -4,7 +4,7 @@ import {
   sampleProfile,
   type GoalDetails,
   type QuizAnswers,
-  type UserProfile,
+  type UserProfileLog,
 } from '@/data/profile'
 import { EventName, logger } from '@/utils/logger'
 import { fetchVariant } from '@/utils/variant'
@@ -17,19 +17,26 @@ const variant = fetchVariant(profile.value.id)
 
 function next(): void {
   step.value++
-  logger(EventName.SCREEN_VIEW, step.value, { variant })
+  logger(EventName.SCREEN_VIEW, step.value, {
+    variant,
+    profile: mergeProfile(),
+  })
 }
 
 function prev(): void {
   if (step.value > 0) step.value--
 }
 
-function mergeProfile(): UserProfile {
-  return { ...profile.value, ...answers.value }
+function mergeProfile(): UserProfileLog {
+  const p: UserProfileLog = { id: profile.value.id, goal: profile.value.goal }
+  return { ...p, ...answers.value }
 }
 
 function onCtaClick(): void {
-  logger(EventName.CTA_CLICK, 'FinalStep', { variant, profile: mergeProfile() })
+  logger(EventName.CTA_CLICK, 'FinalStep', {
+    variant,
+    profile: mergeProfile(),
+  })
   alert('Congratulations! You are now a Pro user! 🎉')
 }
 
@@ -50,8 +57,8 @@ const personalizedSubText: ComputedRef<Array<string>> = computed(() => {
 
 // initial screen view
 logger(EventName.SCREEN_VIEW, step.value, {
-  page_title: 'Welcome Back Flow',
   variant,
+  id: profile.value.id,
   preselected_goal: profile.value.goal,
 })
 </script>
