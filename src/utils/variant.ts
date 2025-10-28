@@ -6,13 +6,13 @@ export const variants = variantsJson as readonly string[]
  * Deterministic variant assignment. Variant can be forced using feature flag (forced_variant in localStorage),
  * otherwise hash userId and take mod variants.length.
  */
-export function fetchVariant(userId: string): (typeof variants)[number] {
+export function fetchVariant(userId: string): string {
   // allow a browser test override via localStorage feature flag `forced_variant`
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       const forced = window.localStorage.getItem('forced_variant')
       if (forced && (variants as readonly string[]).includes(forced)) {
-        return forced as (typeof variants)[number]
+        return forced as string
       }
     }
   } catch {
