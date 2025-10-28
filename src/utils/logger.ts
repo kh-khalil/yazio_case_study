@@ -1,6 +1,10 @@
 export enum EventName {
   SCREEN_VIEW = 'screen_view',
   CTA_CLICK = 'cta_click',
+  // new events
+  ACTION = 'action',
+  STARTING_WELCOME_BACK_FLOW = 'starting_welcome_back_flow',
+  COMPLETED_WELCOME_BACK_FLOW = 'completed_welcome_back_flow',
 }
 
 enum Analytics_Keys {

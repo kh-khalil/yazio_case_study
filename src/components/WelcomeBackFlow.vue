@@ -16,6 +16,23 @@ const answers = ref<QuizAnswers>({})
 const variant = fetchVariant(profile.value.id)
 
 function next(): void {
+  // record start of flow when moving off the welcome screen (step 0)
+  if (step.value === 0) {
+    logger(EventName.STARTING_WELCOME_BACK_FLOW, step.value, {
+      variant,
+      start_location: 'welcome_screen',
+      user_id: profile.value.id,
+    })
+  }
+
+  // generic action event for clicks on the "Next" (action) button
+  logger(EventName.ACTION, step.value, {
+    variant,
+    action: 'next',
+    current_step: step.value,
+    profile: mergeProfile(),
+  })
+
   step.value++
   logger(EventName.SCREEN_VIEW, step.value, {
     variant,
@@ -24,7 +41,22 @@ function next(): void {
 }
 
 function prev(): void {
-  if (step.value > 0) step.value--
+  // Log a generic action for the Back button (helps measure backward navigation)
+  logger(EventName.ACTION, step.value, {
+    variant,
+    action: 'back',
+    current_step: step.value,
+    profile: mergeProfile(),
+  })
+
+  if (step.value > 0) {
+    step.value--
+    // Log the screen_view for the destination step after navigating back
+    logger(EventName.SCREEN_VIEW, step.value, {
+      variant,
+      profile: mergeProfile(),
+    })
+  }
 }
 
 function mergeProfile(): UserProfileLog {
@@ -33,6 +65,13 @@ function mergeProfile(): UserProfileLog {
 }
 
 function onCtaClick(): void {
+  // completed flow event (records variant and user_id)
+  logger(EventName.COMPLETED_WELCOME_BACK_FLOW, 'FinalStep', {
+    variant,
+    user_id: profile.value.id,
+  })
+
+  // existing CTA click event (keeps previous payload)
   logger(EventName.CTA_CLICK, 'FinalStep', {
     variant,
     profile: mergeProfile(),
