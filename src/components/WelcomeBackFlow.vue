@@ -6,9 +6,11 @@ import {
   type QuizAnswers,
   type UserProfileLog,
 } from '@/data/profile'
+import { steps, StepType, type QuizDef, type StepDef } from '@/data/steps'
 import { EventName, logger } from '@/utils/logger'
 import { fetchVariant } from '@/utils/variant'
 import { computed, ref, type ComputedRef } from 'vue'
+import StepComponent from './StepComponent.vue'
 
 const step = ref(0)
 const profile = ref({ ...sampleProfile })
@@ -94,6 +96,35 @@ const personalizedSubText: ComputedRef<Array<string>> = computed(() => {
   return result
 })
 
+// TODO: handle case where step index is out of bounds
+const currentStep = computed<StepDef | QuizDef | undefined>(() => {
+  const found = steps[step.value]
+  return found ?? steps[0]
+})
+
+function isQuizStepDef(s: StepDef | QuizDef | undefined): s is QuizDef {
+  return s?.type === StepType.Quiz
+}
+
+const isQuizStep = computed(() => isQuizStepDef(currentStep.value))
+
+function getModelValueForCurrent(): string | undefined {
+  const s = currentStep.value
+  if (!isQuizStepDef(s)) return undefined
+  if (s.name === 'goal') return profile.value.goal
+  if (s.name === 'activity') return answers.value.activity
+  if (s.name === 'preference') return answers.value.preference
+  return undefined
+}
+
+function setModelValueForCurrent(v: string) {
+  const s = currentStep.value
+  if (!isQuizStepDef(s)) return
+  if (s.name === 'goal') profile.value.goal = v
+  if (s.name === 'activity') answers.value.activity = v
+  if (s.name === 'preference') answers.value.preference = v
+}
+
 // initial screen view
 logger(EventName.SCREEN_VIEW, step.value, {
   variant,
@@ -106,80 +137,30 @@ logger(EventName.SCREEN_VIEW, step.value, {
   <div class="welcome-flow">
     <h1>Welcome back, {{ profile.name }} 👋</h1>
 
-    <div class="step" v-if="step === 0">
-      <p>Continue where you left off?</p>
-    </div>
-
-    <div class="step" v-else-if="step === 1">
-      <h3>Confirm your goal</h3>
-      <label>
-        Goal
-        <div class="step-options">
-          <label>
-            <input type="radio" value="Lose weight" v-model="profile.goal" />
-            Lose weight
-          </label>
-          <label>
-            <input type="radio" value="Build muscle" v-model="profile.goal" />
-            Build muscle
-          </label>
-          <label>
-            <input type="radio" value="Maintain" v-model="profile.goal" />
-            Maintain
-          </label>
+    <div class="step">
+      <template v-if="currentStep && step < 4">
+        <div v-if="!isQuizStep">
+          <h3>{{ (currentStep as StepDef).title }}</h3>
         </div>
-      </label>
-    </div>
+        <StepComponent
+          v-else
+          :title="(currentStep as any).title"
+          :question="(currentStep as QuizDef).question"
+          :options="(currentStep as QuizDef).options"
+          :name="(currentStep as QuizDef).name"
+          :modelValue="getModelValueForCurrent()"
+          @update:modelValue="setModelValueForCurrent"
+        />
+      </template>
 
-    <div class="step" v-else-if="step === 2">
-      <h3>Two quick questions (Optional)</h3>
-      <label>
-        Activity level
-        <div class="step-options">
-          <label>
-            <input type="radio" value="Low" v-model="answers.activity" />
-            Low
-          </label>
-          <label>
-            <input type="radio" value="Medium" v-model="answers.activity" />
-            Medium
-          </label>
-          <label>
-            <input type="radio" value="High" v-model="answers.activity" />
-            High
-          </label>
+      <div v-if="step >= 4">
+        <h3 v-if="variant === 'A'">Unlock benefits with Yazio</h3>
+        <div v-else>
+          <h3>{{ personalized.headline }}</h3>
+          <ul class="step-options">
+            <li v-for="b in personalizedSubText" :key="b">{{ b }}</li>
+          </ul>
         </div>
-      </label>
-    </div>
-
-    <div class="step" v-else-if="step === 3">
-      <h3>Two quick questions (Optional)</h3>
-      <label>
-        Workout Preferences
-        <div class="step-options">
-          <label>
-            <input type="radio" value="GYM" v-model="answers.preference" />
-            GYM
-          </label>
-          <label>
-            <input type="radio" value="HIT" v-model="answers.preference" />
-            HIT
-          </label>
-          <label>
-            <input type="radio" value="CARDIO" v-model="answers.preference" />
-            CARDIO
-          </label>
-        </div>
-      </label>
-    </div>
-
-    <div class="step" v-else>
-      <h3 v-if="variant === 'A'">Unlock benefits with Yazio</h3>
-      <div v-else>
-        <h3>{{ personalized.headline }}</h3>
-        <ul class="step-options">
-          <li v-for="b in personalizedSubText" :key="b">{{ b }}</li>
-        </ul>
       </div>
     </div>
 
